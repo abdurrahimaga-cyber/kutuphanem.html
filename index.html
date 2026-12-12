@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Kütüphanem - PDF Başlık Arama</title>
-    <!-- PDF.js CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
         :root {
@@ -16,6 +15,7 @@
             --accent-blue: #38bdf8;
             --highlight-green: #22c55e;
             --highlight-text: #052e16;
+            --danger-red: #ef4444;
             --border-color: #475569;
         }
 
@@ -35,7 +35,6 @@
             overflow: hidden;
         }
 
-        /* Üst Bar */
         header {
             background-color: var(--bg-panel);
             border-bottom: 1px solid var(--border-color);
@@ -88,7 +87,6 @@
 
         .search-box {
             flex: 1;
-            position: relative;
         }
 
         .search-box input {
@@ -106,7 +104,6 @@
             border-color: var(--accent-blue);
         }
 
-        /* İlerleme Çubuğu */
         #progress-container {
             display: none;
             background-color: var(--bg-panel);
@@ -132,16 +129,14 @@
             transition: width 0.2s;
         }
 
-        /* Ana Yerleşim */
         main {
             display: flex;
             flex: 1;
             overflow: hidden;
         }
 
-        /* Sol Panel: Sonuçlar ve Kitap Listesi */
         .sidebar {
-            width: 380px;
+            width: 390px;
             min-width: 300px;
             background-color: var(--bg-panel);
             border-right: 1px solid var(--border-color);
@@ -151,7 +146,7 @@
         }
 
         .stats-bar {
-            padding: 10px 14px;
+            padding: 10px 12px;
             background-color: rgba(15, 23, 42, 0.5);
             border-bottom: 1px solid var(--border-color);
             font-size: 0.85rem;
@@ -159,6 +154,13 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
+        }
+
+        .filter-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .filter-select {
@@ -166,9 +168,31 @@
             color: var(--text-main);
             border: 1px solid var(--border-color);
             border-radius: 6px;
-            padding: 4px 8px;
+            padding: 5px 8px;
             font-size: 0.8rem;
-            max-width: 160px;
+            max-width: 165px;
+        }
+
+        .btn-delete {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-delete:hover:not(:disabled) {
+            background-color: var(--danger-red);
+            color: #ffffff;
+        }
+
+        .btn-delete:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
         }
 
         .results-list {
@@ -217,7 +241,6 @@
             font-weight: 600;
         }
 
-        /* Yeşil Vurgu */
         mark.hl-green {
             background-color: var(--highlight-green);
             color: var(--highlight-text);
@@ -226,7 +249,6 @@
             font-weight: 700;
         }
 
-        /* Sağ Panel: PDF Okuyucu */
         .viewer-area {
             flex: 1;
             display: flex;
@@ -329,24 +351,25 @@
 </div>
 
 <main>
-    <!-- Sol Panel -->
     <aside class="sidebar">
         <div class="stats-bar">
             <span id="result-count">0 başlık listeleniyor</span>
-            <select id="book-filter" class="filter-select">
-                <option value="ALL">Tüm Kitaplar (0)</option>
-            </select>
+            <div class="filter-group">
+                <select id="book-filter" class="filter-select">
+                    <option value="ALL">Tüm Kitaplar (0)</option>
+                </select>
+                <button class="btn-delete" id="delete-book-btn" disabled title="Seçili kitabı listeden sil">🗑 Sil</button>
+            </div>
         </div>
         <div class="results-list" id="results-list">
             <div class="empty-state">
                 <strong>Henüz PDF yüklenmedi.</strong><br><br>
-                Yukarıdaki <b>"+ PDF Kitap Seç"</b> butonuna dokunarak iPad Dosyalar uygulamasından 10-15 sohbet kitabınızı tek seferde seçebilirsiniz.<br><br>
-                Sistem yalnızca <b>BÜYÜK HARFLİ</b> bölüm ve sohbet başlıklarını tarayıp indeksleyecektir.
+                Yukarıdaki <b>"+ PDF Kitap Seç"</b> butonuna dokunarak sohbet PDF kitaplarınızı seçebilirsiniz.<br><br>
+                Fihrist satırları ve üst üste tekrar eden başlıklar otomatik ayıklanır.
             </div>
         </div>
     </aside>
 
-    <!-- Sağ Panel -->
     <section class="viewer-area">
         <div class="viewer-toolbar">
             <div id="current-doc-title" style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:50%;">
@@ -370,13 +393,13 @@
 </main>
 
 <script>
-    // PDF.js Worker ayarı
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     const loadedBooks = []; // { id, name, pdfDoc }
     let indexedHeadings = []; // { bookId, bookName, pageNum, title, normalizedTitle }
-    
+
     let activePdf = null;
+    let activeBookId = null;
     let currentPage = 1;
     let currentScale = 1.3;
     let renderTask = null;
@@ -384,6 +407,7 @@
     const uploadInput = document.getElementById('pdf-upload');
     const searchInput = document.getElementById('search-input');
     const bookFilter = document.getElementById('book-filter');
+    const deleteBookBtn = document.getElementById('delete-book-btn');
     const resultsList = document.getElementById('results-list');
     const resultCount = document.getElementById('result-count');
     const progressContainer = document.getElementById('progress-container');
@@ -398,7 +422,6 @@
     const prevBtn = document.getElementById('prev-page');
     const nextBtn = document.getElementById('next-page');
 
-    // Türkçe ve şapkalı karakterleri normalize etme (Arama kolaylığı için)
     function normalizeTr(str) {
         return str
             .replace(/İ/g, 'i')
@@ -409,32 +432,69 @@
             .replace(/[ûü]/g, 'u')
             .replace(/[ôö]/g, 'o')
             .replace(/['’‘`´]/g, '')
+            .replace(/\s+/g, ' ')
             .trim();
     }
 
-    // Bir satırın "Başlık" olup olmadığını kontrol eden kural
     function isHeadingLine(line) {
         const cleaned = line.trim();
-        // Çok kısa (sayfa numarası vb.) veya aşırı uzun (paragraf) satırları ele
         if (cleaned.length < 4 || cleaned.length > 130) return false;
 
-        // İçinde en az 3 harf bulunmalı
+        // Fihrist / içindekiler başlıklarını ve sonu sayfa numarasıyla biten maddeleri ele
+        const norm = normalizeTr(cleaned);
+        if (norm === 'fihrist' || norm === 'icindekiler' || norm === 'muhteviyat') return false;
+        if (/\s+\d{1,4}$/.test(cleaned)) return false;
+
         const lettersOnly = cleaned.replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜâîûÂÎÛ]/g, '');
         if (lettersOnly.length < 3) return false;
-
-        // Sadece rakam veya noktalama ise ele
         if (/^[0-9\s\.\-\(\)\[\]\/]+$/.test(cleaned)) return false;
 
-        // Kural: Harflerin tamamı BÜYÜK HARF olmalı (Sohbet kitaplarındaki klasik başlık yapısı)
         const upperVersion = lettersOnly.toLocaleUpperCase('tr-TR');
-        if (lettersOnly === upperVersion) {
-            return true;
-        }
-
-        return false;
+        return lettersOnly === upperVersion;
     }
 
-    // PDF Yükleme ve Sadece Başlıkları İndeksleme
+    function refreshBookFilterOptions() {
+        const prevVal = bookFilter.value;
+        bookFilter.innerHTML = `<option value="ALL">Tüm Kitaplar (${loadedBooks.length})</option>`;
+        loadedBooks.forEach(b => {
+            const opt = document.createElement('option');
+            opt.value = b.id;
+            opt.textContent = b.name;
+            bookFilter.appendChild(opt);
+        });
+        const stillExists = loadedBooks.some(b => b.id === prevVal);
+        bookFilter.value = stillExists ? prevVal : 'ALL';
+        deleteBookBtn.disabled = bookFilter.value === 'ALL';
+    }
+
+    // Seçili kitabı silme
+    deleteBookBtn.addEventListener('click', () => {
+        const targetId = bookFilter.value;
+        if (!targetId || targetId === 'ALL') return;
+
+        const idx = loadedBooks.findIndex(b => b.id === targetId);
+        if (idx !== -1) {
+            loadedBooks.splice(idx, 1);
+        }
+
+        indexedHeadings = indexedHeadings.filter(h => h.bookId !== targetId);
+
+        if (activeBookId === targetId) {
+            activePdf = null;
+            activeBookId = null;
+            currentDocTitle.textContent = 'Kitap seçilmedi';
+            pageIndicator.textContent = 'Sayfa: - / -';
+            prevBtn.disabled = true;
+            nextBtn.disabled = true;
+            canvas.style.display = 'none';
+            viewerPlaceholder.style.display = 'block';
+        }
+
+        refreshBookFilterOptions();
+        searchInput.disabled = loadedBooks.length === 0;
+        renderResults();
+    });
+
     uploadInput.addEventListener('change', async (e) => {
         const files = Array.from(e.target.files);
         if (!files.length) return;
@@ -454,13 +514,9 @@
             const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
 
             loadedBooks.push({ id: bookId, name: bookName, pdfDoc });
-            
-            // Filtre dropdown'ına ekle
-            const opt = document.createElement('option');
-            opt.value = bookId;
-            opt.textContent = bookName;
-            bookFilter.appendChild(opt);
+            refreshBookFilterOptions();
 
+            const seenTitlesInBook = new Set();
             const totalPages = pdfDoc.numPages;
 
             for (let p = 1; p <= totalPages; p++) {
@@ -473,52 +529,59 @@
                 const page = await pdfDoc.getPage(p);
                 const textContent = await page.getTextContent();
 
-                // Y koordinatına göre satırları grupla
                 const linesMap = {};
                 for (const item of textContent.items) {
                     const y = Math.round(item.transform[5]);
-                    // 3 piksel toleransla aynı satırdaki kelimeleri birleştir
                     const existingY = Object.keys(linesMap).find(key => Math.abs(key - y) <= 3);
                     const targetY = existingY !== undefined ? existingY : y;
                     if (!linesMap[targetY]) linesMap[targetY] = [];
                     linesMap[targetY].push({ x: item.transform[4], str: item.str });
                 }
 
-                // Yukarıdan aşağıya satırları sırala
                 const sortedYs = Object.keys(linesMap).sort((a, b) => b - a);
-                
+                let prevNormOnPage = '';
+
                 for (const y of sortedYs) {
                     const lineItems = linesMap[y].sort((a, b) => a.x - b.x);
                     const lineText = lineItems.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
 
                     if (isHeadingLine(lineText)) {
+                        const normTitle = normalizeTr(lineText);
+                        // Üst üste veya aynı kitapta mükerrer başlıkları engelle
+                        if (normTitle === prevNormOnPage || seenTitlesInBook.has(normTitle)) {
+                            continue;
+                        }
+                        prevNormOnPage = normTitle;
+                        seenTitlesInBook.add(normTitle);
+
                         indexedHeadings.push({
                             bookId,
                             bookName,
                             pageNum: p,
                             title: lineText,
-                            normalizedTitle: normalizeTr(lineText)
+                            normalizedTitle: normTitle
                         });
                     }
                 }
             }
         }
 
-        bookFilter.options[0].textContent = `Tüm Kitaplar (${loadedBooks.length})`;
         progressContainer.style.display = 'none';
         searchInput.disabled = false;
         searchInput.focus();
         renderResults();
+        uploadInput.value = '';
     });
 
-    // Arama ve Filtreleme
     searchInput.addEventListener('input', renderResults);
-    bookFilter.addEventListener('change', renderResults);
+    bookFilter.addEventListener('change', () => {
+        deleteBookBtn.disabled = bookFilter.value === 'ALL';
+        renderResults();
+    });
 
     function highlightMatch(originalText, rawQuery) {
         if (!rawQuery.trim()) return originalText;
-        
-        // Kelime bazlı vurgulama (Türkçe karakter esnekliğiyle)
+
         const words = rawQuery.trim().split(/\s+/).filter(w => w.length > 0);
         let highlighted = originalText;
 
@@ -531,7 +594,7 @@
                 .replace(/[sSşŞ]/g, '[sSşŞ]')
                 .replace(/[cCçÇ]/g, '[cCçÇ]')
                 .replace(/[gGğĞ]/g, '[gGğĞ]');
-            
+
             const regex = new RegExp(`(${escaped})`, 'gi');
             highlighted = highlighted.replace(regex, '<mark class="hl-green">$1</mark>');
         });
@@ -552,15 +615,14 @@
             return queryTerms.every(term => item.normalizedTitle.includes(term));
         });
 
-        resultCount.textContent = `${filtered.length} başlık bulundu`;
+        resultCount.textContent = `${filtered.length} başlık listeleniyor`;
         resultsList.innerHTML = '';
 
         if (filtered.length === 0) {
-            resultsList.innerHTML = `<div class="empty-state">Aramanızla eşleşen başlık bulunamadı.</div>`;
+            resultsList.innerHTML = `<div class="empty-state">Gösterilecek başlık bulunamadı.</div>`;
             return;
         }
 
-        // Performans için ekranda ilk 250 eşleşmeyi render et
         const displaySlice = filtered.slice(0, 250);
 
         displaySlice.forEach(item => {
@@ -582,12 +644,12 @@
         });
     }
 
-    // PDF Sayfasını Çizme
     async function openBookPage(bookId, pageNum, bookName) {
         const bookObj = loadedBooks.find(b => b.id === bookId);
         if (!bookObj) return;
 
         activePdf = bookObj.pdfDoc;
+        activeBookId = bookId;
         currentPage = pageNum;
         currentDocTitle.textContent = bookName;
         viewerPlaceholder.style.display = 'none';
@@ -616,9 +678,7 @@
         renderTask = page.render(renderContext);
         try {
             await renderTask.promise;
-        } catch (err) {
-            // Sayfa hızlı değiştirilirse iptal hatasını yoksay
-        }
+        } catch (err) {}
 
         pageIndicator.textContent = `Sayfa: ${num} / ${activePdf.numPages}`;
         prevBtn.disabled = num <= 1;
@@ -652,4 +712,3 @@
 
 </body>
 </html>
-
