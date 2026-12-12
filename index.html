@@ -1,1 +1,685 @@
-index.html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OCR Olmayan PDF - Cümle Arama</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-panel: #1e293b;
+            --bg-card: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-blue: #38bdf8;
+            --highlight-green: #22c55e;
+            --highlight-text: #052e16;
+            --danger-red: #ef4444;
+            --border-color: #475569;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand {
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: var(--accent-blue);
+            white-space: nowrap;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            flex: 1;
+            gap: 8px;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .file-btn {
+            background-color: #2563eb;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            border: none;
+            white-space: nowrap;
+        }
+
+        input[type="file"] { display: none; }
+
+        .range-box {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .range-box input {
+            width: 56px;
+            padding: 6px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-dark);
+            color: var(--text-main);
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+        .btn-scan {
+            background-color: #059669;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-scan:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .search-box {
+            min-width: 200px;
+            flex: 1;
+            max-width: 300px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        #progress-container {
+            display: none;
+            background-color: var(--bg-panel);
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.82rem;
+            color: var(--accent-blue);
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 6px;
+            background-color: var(--bg-dark);
+            border-radius: 3px;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            background-color: var(--highlight-green);
+            transition: width 0.2s;
+        }
+
+        main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 390px;
+            min-width: 290px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .stats-bar {
+            padding: 8px 12px;
+            background-color: rgba(15, 23, 42, 0.5);
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .filter-group { display: flex; gap: 6px; align-items: center; }
+
+        select {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.8rem;
+            max-width: 155px;
+        }
+
+        .btn-delete {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-delete:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .results-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .result-card {
+            background-color: var(--bg-card);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 10px 12px;
+            cursor: pointer;
+        }
+
+        .result-card:hover, .result-card.active {
+            border-color: var(--accent-blue);
+            background-color: #3e4c63;
+        }
+
+        .sentence-text {
+            font-size: 0.88rem;
+            line-height: 1.45;
+            color: #f1f5f9;
+            margin-bottom: 6px;
+            unicode-bidi: plaintext;
+        }
+
+        mark.hl-green {
+            background-color: var(--highlight-green);
+            color: var(--highlight-text);
+            padding: 1px 3px;
+            border-radius: 3px;
+            font-weight: 700;
+        }
+
+        .result-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .badge-page {
+            background-color: var(--bg-dark);
+            color: var(--accent-blue);
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        .viewer-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #0b1120;
+            overflow: hidden;
+        }
+
+        .viewer-toolbar {
+            background-color: var(--bg-panel);
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.85rem;
+        }
+
+        .nav-btns { display: flex; align-items: center; gap: 6px; }
+
+        .btn-sm {
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .canvas-wrapper {
+            flex: 1;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 16px;
+        }
+
+        canvas {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+            max-width: 100%;
+            height: auto;
+            background: white;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 32px 16px;
+            margin: auto;
+            max-width: 400px;
+            line-height: 1.55;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            main { flex-direction: column; }
+            .sidebar { width: 100%; height: 45%; border-right: none; border-bottom: 1px solid var(--border-color); }
+            .viewer-area { height: 55%; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">🔍 OCR'sız PDF Cümle Arama</div>
+    <div class="controls">
+        <label class="file-btn" for="pdf-upload">+ PDF Seç</label>
+        <input type="file" id="pdf-upload" accept="application/pdf">
+        <div class="range-box">
+            <span>Sayfa:</span>
+            <input type="number" id="start-page" min="1" value="1">
+            <span>-</span>
+            <input type="number" id="end-page" min="1" value="15">
+        </div>
+        <button class="btn-scan" id="scan-btn" disabled>Cümleleri Oku</button>
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="Cümle veya kelime ara..." disabled>
+        </div>
+    </div>
+</header>
+
+<div id="progress-container">
+    <div id="progress-text">Sayfalar okunuyor...</div>
+    <div class="progress-bar-bg">
+        <div id="progress-fill"></div>
+    </div>
+</div>
+
+<main>
+    <aside class="sidebar">
+        <div class="stats-bar">
+            <span id="result-count">0 cümle</span>
+            <div class="filter-group">
+                <select id="book-filter">
+                    <option value="ALL">Tüm Dosyalar (0)</option>
+                </select>
+                <button class="btn-delete" id="delete-book-btn" disabled>🗑 Sil</button>
+            </div>
+        </div>
+        <div class="results-list" id="results-list">
+            <div class="empty-state">
+                <strong>OCR Olmayan (Taranmış) PDF Cümle Arama</strong><br><br>
+                1. <b>"+ PDF Seç"</b> ile dosyanızı seçin.<br>
+                2. Sayfa aralığını (ör. 1-15) girip <b>"Cümleleri Oku"</b> butonuna basın.<br>
+                3. Okuma bitince arama kutusuna cümle veya kelime yazın.
+            </div>
+        </div>
+    </aside>
+
+    <section class="viewer-area">
+        <div class="viewer-toolbar">
+            <div id="current-doc-title" style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:50%;">
+                Dosya seçilmedi
+            </div>
+            <div class="nav-btns">
+                <button class="btn-sm" id="prev-page" disabled>◀</button>
+                <span id="page-indicator">Sayfa: - / -</span>
+                <button class="btn-sm" id="next-page" disabled>▶</button>
+                <button class="btn-sm" id="zoom-out">-</button>
+                <button class="btn-sm" id="zoom-in">+</button>
+            </div>
+        </div>
+        <div class="canvas-wrapper">
+            <div class="empty-state" id="viewer-placeholder">
+                Sol listeden bir cümleye tıkladığınızda ilgili sayfa burada açılır.
+            </div>
+            <canvas id="pdf-render" style="display:none;"></canvas>
+        </div>
+    </section>
+</main>
+
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const loadedBooks = [];
+    let indexedSentences = []; // { bookId, bookName, pageNum, sentence, normSentence }
+    let pendingBook = null;
+
+    let activePdf = null;
+    let activeBookId = null;
+    let currentPage = 1;
+    let currentScale = 1.3;
+    let renderTask = null;
+
+    const uploadInput = document.getElementById('pdf-upload');
+    const startPageInput = document.getElementById('start-page');
+    const endPageInput = document.getElementById('end-page');
+    const scanBtn = document.getElementById('scan-btn');
+    const searchInput = document.getElementById('search-input');
+    const bookFilter = document.getElementById('book-filter');
+    const deleteBookBtn = document.getElementById('delete-book-btn');
+    const resultsList = document.getElementById('results-list');
+    const resultCount = document.getElementById('result-count');
+    const progressContainer = document.getElementById('progress-container');
+    const progressText = document.getElementById('progress-text');
+    const progressFill = document.getElementById('progress-fill');
+
+    const canvas = document.getElementById('pdf-render');
+    const ctx = canvas.getContext('2d');
+    const viewerPlaceholder = document.getElementById('viewer-placeholder');
+    const currentDocTitle = document.getElementById('current-doc-title');
+    const pageIndicator = document.getElementById('page-indicator');
+    const prevBtn = document.getElementById('prev-page');
+    const nextBtn = document.getElementById('next-page');
+
+    function normalizeText(str) {
+        return str
+            .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ى/g, 'ي')
+            .replace(/ؤ/g, 'و')
+            .replace(/ئ/g, 'ي')
+            .replace(/ة/g, 'ه')
+            .replace(/İ/g, 'i')
+            .replace(/I/g, 'ı')
+            .toLowerCase()
+            .replace(/[âä]/g, 'a')
+            .replace(/[îï]/g, 'i')
+            .replace(/[ûü]/g, 'u')
+            .replace(/[ôö]/g, 'o')
+            .replace(/['’‘`´]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function splitIntoSentences(rawText) {
+        const cleaned = rawText.replace(/\s+/g, ' ').trim();
+        if (!cleaned) return [];
+        const parts = cleaned.split(/(?<=[\.!\?\:\;\،\؛\؟])\s+/);
+        const result = [];
+        for (const p of parts) {
+            const s = p.trim();
+            if (s.length >= 12) {
+                result.push(s);
+            }
+        }
+        return result.length ? result : [cleaned];
+    }
+
+    function refreshBookFilter() {
+        const prev = bookFilter.value;
+        bookFilter.innerHTML = `<option value="ALL">Tüm Dosyalar (${loadedBooks.length})</option>`;
+        loadedBooks.forEach(b => {
+            const opt = document.createElement('option');
+            opt.value = b.id;
+            opt.textContent = b.name;
+            bookFilter.appendChild(opt);
+        });
+        bookFilter.value = loadedBooks.some(b => b.id === prev) ? prev : 'ALL';
+        deleteBookBtn.disabled = bookFilter.value === 'ALL';
+    }
+
+    uploadInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const bookId = 'book_' + Date.now();
+        const bookName = file.name.replace(/\.pdf$/i, '');
+        const arrayBuffer = await file.arrayBuffer();
+        const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+        pendingBook = { id: bookId, name: bookName, pdfDoc };
+        startPageInput.value = 1;
+        endPageInput.value = Math.min(15, pdfDoc.numPages);
+        startPageInput.max = pdfDoc.numPages;
+        endPageInput.max = pdfDoc.numPages;
+
+        scanBtn.disabled = false;
+        currentDocTitle.textContent = `${bookName} (${pdfDoc.numPages} sayfa) - Hazır`;
+        uploadInput.value = '';
+    });
+
+    scanBtn.addEventListener('click', async () => {
+        if (!pendingBook) return;
+
+        const totalPages = pendingBook.pdfDoc.numPages;
+        const fromP = Math.max(1, Math.min(parseInt(startPageInput.value, 10) || 1, totalPages));
+        const toP = Math.max(fromP, Math.min(parseInt(endPageInput.value, 10) || totalPages, totalPages));
+
+        scanBtn.disabled = true;
+        searchInput.disabled = true;
+        progressContainer.style.display = 'block';
+        progressText.textContent = 'OCR motoru hazırlanıyor...';
+        progressFill.style.width = '5%';
+
+        const worker = await Tesseract.createWorker('tur');
+        const tempCanvas = document.createElement('canvas');
+        const tempCtx = tempCanvas.getContext('2d');
+
+        if (!loadedBooks.some(b => b.id === pendingBook.id)) {
+            loadedBooks.push(pendingBook);
+            refreshBookFilter();
+        }
+
+        const count = toP - fromP + 1;
+        for (let i = 0; i < count; i++) {
+            const p = fromP + i;
+            const pct = Math.round(((i + 1) / count) * 100);
+            progressFill.style.width = pct + '%';
+            progressText.textContent = `"${pendingBook.name}" - Sayfa ${p} okunuyor (${i + 1}/${count})...`;
+
+            const page = await pendingBook.pdfDoc.getPage(p);
+            const viewport = page.getViewport({ scale: 1.35 });
+            tempCanvas.width = viewport.width;
+            tempCanvas.height = viewport.height;
+
+            await page.render({ canvasContext: tempCtx, viewport }).promise;
+            const { data } = await worker.recognize(tempCanvas);
+            const sentences = splitIntoSentences(data.text || '');
+
+            indexedSentences = indexedSentences.filter(item => !(item.bookId === pendingBook.id && item.pageNum === p));
+            for (const s of sentences) {
+                indexedSentences.push({
+                    bookId: pendingBook.id,
+                    bookName: pendingBook.name,
+                    pageNum: p,
+                    sentence: s,
+                    normSentence: normalizeText(s)
+                });
+            }
+
+            tempCanvas.width = 1;
+            tempCanvas.height = 1;
+        }
+
+        await worker.terminate();
+        progressContainer.style.display = 'none';
+        searchInput.disabled = false;
+        scanBtn.disabled = false;
+        searchInput.focus();
+        renderResults();
+    });
+
+    deleteBookBtn.addEventListener('click', () => {
+        const targetId = bookFilter.value;
+        if (!targetId || targetId === 'ALL') return;
+
+        const idx = loadedBooks.findIndex(b => b.id === targetId);
+        if (idx !== -1) loadedBooks.splice(idx, 1);
+        indexedSentences = indexedSentences.filter(item => item.bookId !== targetId);
+
+        if (activeBookId === targetId) {
+            activePdf = null;
+            activeBookId = null;
+            currentDocTitle.textContent = 'Dosya seçilmedi';
+            pageIndicator.textContent = 'Sayfa: - / -';
+            prevBtn.disabled = true;
+            nextBtn.disabled = true;
+            canvas.style.display = 'none';
+            viewerPlaceholder.style.display = 'block';
+        }
+
+        refreshBookFilter();
+        searchInput.disabled = indexedSentences.length === 0;
+        renderResults();
+    });
+
+    function highlightTerms(text, rawQuery) {
+        const words = rawQuery.trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return text;
+        let out = text;
+        for (const w of words) {
+            const esc = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            out = out.replace(new RegExp(`(${esc})`, 'gi'), '<mark class="hl-green">$1</mark>');
+        }
+        return out;
+    }
+
+    function renderResults() {
+        const rawQuery = searchInput.value;
+        const terms = normalizeText(rawQuery).split(/\s+/).filter(Boolean);
+        const selectedBook = bookFilter.value;
+
+        const matches = indexedSentences.filter(item => {
+            if (selectedBook !== 'ALL' && item.bookId !== selectedBook) return false;
+            if (terms.length === 0) return true;
+            return terms.every(t => item.normSentence.includes(t));
+        });
+
+        resultCount.textContent = `${matches.length} cümle`;
+        resultsList.innerHTML = '';
+
+        if (!matches.length) {
+            resultsList.innerHTML = `<div class="empty-state">Eşleşen cümle bulunamadı.</div>`;
+            return;
+        }
+
+        matches.slice(0, 200).forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            card.innerHTML = `
+                <div class="sentence-text">${highlightTerms(item.sentence, rawQuery)}</div>
+                <div class="result-meta">
+                    <span>📄 ${item.bookName}</span>
+                    <span class="badge-page">Sayfa ${item.pageNum}</span>
+                </div>
+            `;
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.result-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                openBookPage(item.bookId, item.pageNum, item.bookName);
+            });
+            resultsList.appendChild(card);
+        });
+    }
+
+    searchInput.addEventListener('input', renderResults);
+    bookFilter.addEventListener('change', () => {
+        deleteBookBtn.disabled = bookFilter.value === 'ALL';
+        renderResults();
+    });
+
+    async function openBookPage(bookId, pageNum, bookName) {
+        const bookObj = loadedBooks.find(b => b.id === bookId);
+        if (!bookObj) return;
+        activePdf = bookObj.pdfDoc;
+        activeBookId = bookId;
+        currentPage = pageNum;
+        currentDocTitle.textContent = bookName;
+        viewerPlaceholder.style.display = 'none';
+        canvas.style.display = 'block';
+        await renderPage(currentPage);
+    }
+
+    async function renderPage(num) {
+        if (!activePdf) return;
+        if (renderTask) renderTask.cancel();
+        const page = await activePdf.getPage(num);
+        const viewport = page.getViewport({ scale: currentScale });
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+        renderTask = page.render({ canvasContext: ctx, viewport });
+        try { await renderTask.promise; } catch (e) {}
+        pageIndicator.textContent = `Sayfa: ${num} / ${activePdf.numPages}`;
+        prevBtn.disabled = num <= 1;
+        nextBtn.disabled = num >= activePdf.numPages;
+    }
+
+    prevBtn.addEventListener('click', () => {
+        if (currentPage > 1) { currentPage--; renderPage(currentPage); }
+    });
+
+    nextBtn.addEventListener('click', () => {
+        if (activePdf && currentPage < activePdf.numPages) { currentPage++; renderPage(currentPage); }
+    });
+
+    document.getElementById('zoom-in').addEventListener('click', () => {
+        currentScale = Math.min(currentScale + 0.25, 3.0);
+        renderPage(currentPage);
+    });
+
+    document.getElementById('zoom-out').addEventListener('click', () => {
+        currentScale = Math.max(currentScale - 0.25, 0.6);
+        renderPage(currentPage);
+    });
+</script>
+
+</body>
+</html>
+
