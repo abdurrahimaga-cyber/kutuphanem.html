@@ -1,1 +1,673 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kütüphanem - Başlık ve Bölüm Arama</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-panel: #1e293b;
+            --bg-card: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-blue: #38bdf8;
+            --highlight-green: #22c55e;
+            --highlight-text: #052e16;
+            --danger-red: #ef4444;
+            --border-color: #475569;
+        }
 
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            background-color: var(--bg-panel);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.12rem;
+            color: var(--accent-blue);
+        }
+
+        .controls {
+            display: flex;
+            flex: 1;
+            max-width: 760px;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .file-btn {
+            background-color: #2563eb;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            white-space: nowrap;
+            border: none;
+        }
+
+        input[type="file"] { display: none; }
+
+        .search-box { flex: 1; }
+
+        .search-box input {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .search-box input:focus { border-color: var(--accent-blue); }
+
+        #progress-container {
+            display: none;
+            background-color: var(--bg-panel);
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--accent-blue);
+        }
+
+        .progress-bar-bg {
+            width: 100%;
+            height: 6px;
+            background-color: var(--bg-dark);
+            border-radius: 3px;
+            margin-top: 6px;
+            overflow: hidden;
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            background-color: var(--highlight-green);
+            transition: width 0.2s;
+        }
+
+        main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 395px;
+            min-width: 300px;
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .stats-bar {
+            padding: 10px 12px;
+            background-color: rgba(15, 23, 42, 0.5);
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-group { display: flex; align-items: center; gap: 6px; }
+
+        .filter-select {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 0.8rem;
+            max-width: 165px;
+        }
+
+        .btn-delete {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .btn-delete:hover:not(:disabled) {
+            background-color: var(--danger-red);
+            color: #ffffff;
+        }
+
+        .btn-delete:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .results-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .result-card {
+            background-color: var(--bg-card);
+            border: 1px solid transparent;
+            border-radius: 8px;
+            padding: 12px;
+            cursor: pointer;
+        }
+
+        .result-card:hover, .result-card.active {
+            border-color: var(--accent-blue);
+            background-color: #3e4c63;
+        }
+
+        .section-tag {
+            display: inline-block;
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-bottom: 5px;
+            background-color: rgba(56, 189, 248, 0.16);
+            color: var(--accent-blue);
+        }
+
+        .section-tag.chapter {
+            background-color: rgba(250, 204, 21, 0.16);
+            color: #fde047;
+        }
+
+        .result-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            line-height: 1.45;
+            margin-bottom: 6px;
+            color: #ffffff;
+            unicode-bidi: plaintext;
+        }
+
+        .result-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .badge-page {
+            background-color: var(--bg-dark);
+            color: var(--accent-blue);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+        }
+
+        mark.hl-green {
+            background-color: var(--highlight-green);
+            color: var(--highlight-text);
+            padding: 1px 4px;
+            border-radius: 4px;
+            font-weight: 700;
+        }
+
+        .viewer-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #0b1120;
+            overflow: hidden;
+        }
+
+        .viewer-toolbar {
+            background-color: var(--bg-panel);
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 0.9rem;
+        }
+
+        .nav-btns { display: flex; align-items: center; gap: 8px; }
+
+        .btn-sm {
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .canvas-wrapper {
+            flex: 1;
+            overflow: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+        }
+
+        canvas {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+            max-width: 100%;
+            height: auto;
+            background: white;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 40px 20px;
+            margin: auto;
+            max-width: 420px;
+            line-height: 1.6;
+        }
+
+        @media (max-width: 768px) {
+            main { flex-direction: column; }
+            .sidebar { width: 100%; height: 45%; border-right: none; border-bottom: 1px solid var(--border-color); }
+            .viewer-area { height: 55%; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">📚 Kütüphanem <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted);">(Başlık & Bölüm)</span></div>
+    <div class="controls">
+        <label class="file-btn" for="pdf-upload">+ PDF Kitap Seç (Çoklu)</label>
+        <input type="file" id="pdf-upload" accept="application/pdf" multiple>
+        <div class="search-box">
+            <input type="text" id="search-input" placeholder="Başlık veya bölüm adında ara..." disabled>
+        </div>
+    </div>
+</header>
+
+<div id="progress-container">
+    <div id="progress-text">Başlık ve bölümler taranıyor...</div>
+    <div class="progress-bar-bg">
+        <div id="progress-fill"></div>
+    </div>
+</div>
+
+<main>
+    <aside class="sidebar">
+        <div class="stats-bar">
+            <span id="result-count">0 başlık listeleniyor</span>
+            <div class="filter-group">
+                <select id="book-filter" class="filter-select">
+                    <option value="ALL">Tüm Kitaplar (0)</option>
+                </select>
+                <button class="btn-delete" id="delete-book-btn" disabled title="Seçili kitabı sil">🗑 Sil</button>
+            </div>
+        </div>
+        <div class="results-list" id="results-list">
+            <div class="empty-state">
+                <strong>Başlık ve Bölüm Arama</strong><br><br>
+                <b>"+ PDF Kitap Seç (Çoklu)"</b> butonuna basarak kitaplarınızı seçin.<br><br>
+                Yalnızca başlıklar ve bölüm satırları indekslenir; fihrist satırları ve üst üste tekrar eden başlıklar ayıklanır.
+            </div>
+        </div>
+    </aside>
+
+    <section class="viewer-area">
+        <div class="viewer-toolbar">
+            <div id="current-doc-title" style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:50%;">
+                Kitap seçilmedi
+            </div>
+            <div class="nav-btns">
+                <button class="btn-sm" id="prev-page" disabled>◀ Önceki</button>
+                <span id="page-indicator">Sayfa: - / -</span>
+                <button class="btn-sm" id="next-page" disabled>Sonraki ▶</button>
+                <button class="btn-sm" id="zoom-out" title="Küçült">-</button>
+                <button class="btn-sm" id="zoom-in" title="Büyüt">+</button>
+            </div>
+        </div>
+        <div class="canvas-wrapper">
+            <div class="empty-state" id="viewer-placeholder">
+                Sol listeden bir başlığa veya bölüme tıkladığınızda ilgili sayfa burada açılır.
+            </div>
+            <canvas id="pdf-render" style="display:none;"></canvas>
+        </div>
+    </section>
+</main>
+
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const loadedBooks = [];
+    let indexedHeadings = []; // { bookId, bookName, pageNum, kind, title, normalizedTitle }
+
+    let activePdf = null;
+    let activeBookId = null;
+    let currentPage = 1;
+    let currentScale = 1.3;
+    let renderTask = null;
+
+    const uploadInput = document.getElementById('pdf-upload');
+    const searchInput = document.getElementById('search-input');
+    const bookFilter = document.getElementById('book-filter');
+    const deleteBookBtn = document.getElementById('delete-book-btn');
+    const resultsList = document.getElementById('results-list');
+    const resultCount = document.getElementById('result-count');
+    const progressContainer = document.getElementById('progress-container');
+    const progressText = document.getElementById('progress-text');
+    const progressFill = document.getElementById('progress-fill');
+
+    const canvas = document.getElementById('pdf-render');
+    const ctx = canvas.getContext('2d');
+    const viewerPlaceholder = document.getElementById('viewer-placeholder');
+    const currentDocTitle = document.getElementById('current-doc-title');
+    const pageIndicator = document.getElementById('page-indicator');
+    const prevBtn = document.getElementById('prev-page');
+    const nextBtn = document.getElementById('next-page');
+
+    function normalizeText(str) {
+        return str
+            .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ى/g, 'ي')
+            .replace(/ؤ/g, 'و')
+            .replace(/ئ/g, 'ي')
+            .replace(/ة/g, 'ه')
+            .replace(/İ/g, 'i')
+            .replace(/I/g, 'ı')
+            .toLowerCase()
+            .replace(/[âä]/g, 'a')
+            .replace(/[îï]/g, 'i')
+            .replace(/[ûü]/g, 'u')
+            .replace(/[ôö]/g, 'o')
+            .replace(/['’‘`´]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function detectHeadingKind(line) {
+        const cleaned = line.trim();
+        if (cleaned.length < 3 || cleaned.length > 130) return null;
+        if (/\s+\d{1,4}$/.test(cleaned)) return null;
+
+        const norm = normalizeText(cleaned);
+        if (norm === 'fihrist' || norm === 'icindekiler' || norm === 'muhteviyat') return null;
+
+        const lettersOnly = cleaned.replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜâîûÂÎÛ\u0600-\u06FF]/g, '');
+        if (lettersOnly.length < 3) return null;
+        if (/^[0-9\s\.\-\(\)\[\]\/]+$/.test(cleaned)) return null;
+
+        // Bölüm kalıpları
+        const isChapterPattern = /^(bölüm|bolum|kısım|kisim|fasl|fasıl|bab|bâb|sohbet|cilt|ders|makale|hizmet|konu)\b/i.test(cleaned)
+            || /^(باب|فصل|مبحث|مطلب|درس|مقدمة|خاتمة)\b/.test(cleaned);
+
+        const upper = lettersOnly.toLocaleUpperCase('tr-TR');
+        const isAllUpper = lettersOnly === upper;
+        const isArabic = /[\u0600-\u06FF]/.test(lettersOnly);
+
+        if (isChapterPattern) return 'Bölüm';
+        if (isAllUpper || isArabic) return 'Başlık';
+        return null;
+    }
+
+    function refreshBookFilterOptions() {
+        const prevVal = bookFilter.value;
+        bookFilter.innerHTML = `<option value="ALL">Tüm Kitaplar (${loadedBooks.length})</option>`;
+        loadedBooks.forEach(b => {
+            const opt = document.createElement('option');
+            opt.value = b.id;
+            opt.textContent = b.name;
+            bookFilter.appendChild(opt);
+        });
+        bookFilter.value = loadedBooks.some(b => b.id === prevVal) ? prevVal : 'ALL';
+        deleteBookBtn.disabled = bookFilter.value === 'ALL';
+    }
+
+    deleteBookBtn.addEventListener('click', () => {
+        const targetId = bookFilter.value;
+        if (!targetId || targetId === 'ALL') return;
+
+        const idx = loadedBooks.findIndex(b => b.id === targetId);
+        if (idx !== -1) loadedBooks.splice(idx, 1);
+        indexedHeadings = indexedHeadings.filter(h => h.bookId !== targetId);
+
+        if (activeBookId === targetId) {
+            activePdf = null;
+            activeBookId = null;
+            currentDocTitle.textContent = 'Kitap seçilmedi';
+            pageIndicator.textContent = 'Sayfa: - / -';
+            prevBtn.disabled = true;
+            nextBtn.disabled = true;
+            canvas.style.display = 'none';
+            viewerPlaceholder.style.display = 'block';
+        }
+
+        refreshBookFilterOptions();
+        searchInput.disabled = loadedBooks.length === 0;
+        renderResults();
+    });
+
+    uploadInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        if (!files.length) return;
+
+        progressContainer.style.display = 'block';
+        searchInput.disabled = true;
+
+        for (let fIdx = 0; fIdx < files.length; fIdx++) {
+            const file = files[fIdx];
+            const bookId = 'book_' + Date.now() + '_' + fIdx;
+            const bookName = file.name.replace(/\.pdf$/i, '');
+
+            progressText.textContent = `(${fIdx + 1}/${files.length}) "${bookName}" başlık ve bölümleri çıkarılıyor...`;
+            progressFill.style.width = '5%';
+
+            const arrayBuffer = await file.arrayBuffer();
+            const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            loadedBooks.push({ id: bookId, name: bookName, pdfDoc });
+            refreshBookFilterOptions();
+
+            const seenTitlesInBook = new Set();
+            const totalPages = pdfDoc.numPages;
+
+            for (let p = 1; p <= totalPages; p++) {
+                if (p % 15 === 0 || p === totalPages) {
+                    const pct = Math.round((p / totalPages) * 100);
+                    progressFill.style.width = pct + '%';
+                    progressText.textContent = `(${fIdx + 1}/${files.length}) "${bookName}" - Sayfa ${p} / ${totalPages}`;
+                }
+
+                const page = await pdfDoc.getPage(p);
+                const textContent = await page.getTextContent();
+
+                const linesMap = {};
+                for (const item of textContent.items) {
+                    const y = Math.round(item.transform[5]);
+                    const existingY = Object.keys(linesMap).find(k => Math.abs(k - y) <= 3);
+                    const key = existingY !== undefined ? existingY : y;
+                    if (!linesMap[key]) linesMap[key] = [];
+                    linesMap[key].push({ x: item.transform[4], str: item.str });
+                }
+
+                const sortedYs = Object.keys(linesMap).sort((a, b) => b - a);
+                let prevNormOnPage = '';
+
+                for (const y of sortedYs) {
+                    const lineText = linesMap[y]
+                        .sort((a, b) => a.x - b.x)
+                        .map(i => i.str)
+                        .join(' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+
+                    const kind = detectHeadingKind(lineText);
+                    if (kind) {
+                        const normTitle = normalizeText(lineText);
+                        if (normTitle === prevNormOnPage || seenTitlesInBook.has(normTitle)) continue;
+                        prevNormOnPage = normTitle;
+                        seenTitlesInBook.add(normTitle);
+
+                        indexedHeadings.push({
+                            bookId,
+                            bookName,
+                            pageNum: p,
+                            kind,
+                            title: lineText,
+                            normalizedTitle: normTitle
+                        });
+                    }
+                }
+            }
+        }
+
+        progressContainer.style.display = 'none';
+        searchInput.disabled = false;
+        searchInput.focus();
+        renderResults();
+        uploadInput.value = '';
+    });
+
+    function highlightMatch(originalText, rawQuery) {
+        if (!rawQuery.trim()) return originalText;
+        const words = rawQuery.trim().split(/\s+/).filter(Boolean);
+        let highlighted = originalText;
+
+        words.forEach(word => {
+            const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            highlighted = highlighted.replace(new RegExp(`(${escaped})`, 'gi'), '<mark class="hl-green">$1</mark>');
+        });
+
+        return highlighted;
+    }
+
+    function renderResults() {
+        const rawQuery = searchInput.value;
+        const queryTerms = normalizeText(rawQuery).split(/\s+/).filter(Boolean);
+        const selectedBook = bookFilter.value;
+
+        const filtered = indexedHeadings.filter(item => {
+            if (selectedBook !== 'ALL' && item.bookId !== selectedBook) return false;
+            if (queryTerms.length === 0) return true;
+            return queryTerms.every(term => item.normalizedTitle.includes(term));
+        });
+
+        resultCount.textContent = `${filtered.length} kayıt listeleniyor`;
+        resultsList.innerHTML = '';
+
+        if (!filtered.length) {
+            resultsList.innerHTML = `<div class="empty-state">Eşleşen başlık veya bölüm bulunamadı.</div>`;
+            return;
+        }
+
+        filtered.slice(0, 250).forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            const tagClass = item.kind === 'Bölüm' ? 'section-tag chapter' : 'section-tag';
+            card.innerHTML = `
+                <span class="${tagClass}">${item.kind}</span>
+                <div class="result-title">${highlightMatch(item.title, rawQuery)}</div>
+                <div class="result-meta">
+                    <span>📖 ${item.bookName}</span>
+                    <span class="badge-page">Sayfa ${item.pageNum}</span>
+                </div>
+            `;
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.result-card').forEach(c => c.classList.remove('active'));
+                card.classList.add('active');
+                openBookPage(item.bookId, item.pageNum, item.bookName);
+            });
+            resultsList.appendChild(card);
+        });
+    }
+
+    searchInput.addEventListener('input', renderResults);
+    bookFilter.addEventListener('change', () => {
+        deleteBookBtn.disabled = bookFilter.value === 'ALL';
+        renderResults();
+    });
+
+    async function openBookPage(bookId, pageNum, bookName) {
+        const bookObj = loadedBooks.find(b => b.id === bookId);
+        if (!bookObj) return;
+        activePdf = bookObj.pdfDoc;
+        activeBookId = bookId;
+        currentPage = pageNum;
+        currentDocTitle.textContent = bookName;
+        viewerPlaceholder.style.display = 'none';
+        canvas.style.display = 'block';
+        await renderPage(currentPage);
+    }
+
+    async function renderPage(num) {
+        if (!activePdf) return;
+        if (renderTask) renderTask.cancel();
+        const page = await activePdf.getPage(num);
+        const viewport = page.getViewport({ scale: currentScale });
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+        renderTask = page.render({ canvasContext: ctx, viewport });
+        try { await renderTask.promise; } catch (e) {}
+        pageIndicator.textContent = `Sayfa: ${num} / ${activePdf.numPages}`;
+        prevBtn.disabled = num <= 1;
+        nextBtn.disabled = num >= activePdf.numPages;
+    }
+
+    prevBtn.addEventListener('click', () => {
+        if (currentPage > 1) { currentPage--; renderPage(currentPage); }
+    });
+
+    nextBtn.addEventListener('click', () => {
+        if (activePdf && currentPage < activePdf.numPages) { currentPage++; renderPage(currentPage); }
+    });
+
+    document.getElementById('zoom-in').addEventListener('click', () => {
+        currentScale = Math.min(currentScale + 0.25, 3.0);
+        renderPage(currentPage);
+    });
+
+    document.getElementById('zoom-out').addEventListener('click', () => {
+        currentScale = Math.max(currentScale - 0.25, 0.6);
+        renderPage(currentPage);
+    });
+</script>
+
+</body>
+</html>
