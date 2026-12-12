@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>OCR Olmayan PDF - Cümle Arama</title>
+    <title>Arapça & Türkçe OCR - Cümle Arama</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
@@ -111,9 +111,9 @@
         .btn-scan:disabled { opacity: 0.4; cursor: not-allowed; }
 
         .search-box {
-            min-width: 200px;
+            min-width: 210px;
             flex: 1;
-            max-width: 300px;
+            max-width: 320px;
         }
 
         .search-box input {
@@ -123,8 +123,9 @@
             border: 1px solid var(--border-color);
             background-color: var(--bg-dark);
             color: var(--text-main);
-            font-size: 0.9rem;
+            font-size: 0.95rem;
             outline: none;
+            unicode-bidi: plaintext;
         }
 
         #progress-container {
@@ -159,7 +160,7 @@
         }
 
         .sidebar {
-            width: 390px;
+            width: 400px;
             min-width: 290px;
             background-color: var(--bg-panel);
             border-right: 1px solid var(--border-color);
@@ -228,8 +229,8 @@
         }
 
         .sentence-text {
-            font-size: 0.88rem;
-            line-height: 1.45;
+            font-size: 0.92rem;
+            line-height: 1.55;
             color: #f1f5f9;
             margin-bottom: 6px;
             unicode-bidi: plaintext;
@@ -238,7 +239,7 @@
         mark.hl-green {
             background-color: var(--highlight-green);
             color: var(--highlight-text);
-            padding: 1px 3px;
+            padding: 1px 4px;
             border-radius: 3px;
             font-weight: 700;
         }
@@ -327,7 +328,7 @@
 <body>
 
 <header>
-    <div class="brand">🔍 OCR'sız PDF Cümle Arama</div>
+    <div class="brand">🕌 Arapça & Türkçe OCR Arama</div>
     <div class="controls">
         <label class="file-btn" for="pdf-upload">+ PDF Seç</label>
         <input type="file" id="pdf-upload" accept="application/pdf">
@@ -335,17 +336,17 @@
             <span>Sayfa:</span>
             <input type="number" id="start-page" min="1" value="1">
             <span>-</span>
-            <input type="number" id="end-page" min="1" value="15">
+            <input type="number" id="end-page" min="1" value="5">
         </div>
-        <button class="btn-scan" id="scan-btn" disabled>Cümleleri Oku</button>
+        <button class="btn-scan" id="scan-btn" disabled>OCR Oku</button>
         <div class="search-box">
-            <input type="text" id="search-input" placeholder="Cümle veya kelime ara..." disabled>
+            <input type="text" id="search-input" placeholder="Arapça veya Türkçe cümle/kelime ara..." disabled>
         </div>
     </div>
 </header>
 
 <div id="progress-container">
-    <div id="progress-text">Sayfalar okunuyor...</div>
+    <div id="progress-text">OCR motoru hazırlanıyor...</div>
     <div class="progress-bar-bg">
         <div id="progress-fill"></div>
     </div>
@@ -364,10 +365,10 @@
         </div>
         <div class="results-list" id="results-list">
             <div class="empty-state">
-                <strong>OCR Olmayan (Taranmış) PDF Cümle Arama</strong><br><br>
+                <strong>Arapça ve Türkçe OCR Cümle Arama</strong><br><br>
                 1. <b>"+ PDF Seç"</b> ile dosyanızı seçin.<br>
-                2. Sayfa aralığını (ör. 1-15) girip <b>"Cümleleri Oku"</b> butonuna basın.<br>
-                3. Okuma bitince arama kutusuna cümle veya kelime yazın.
+                2. Önce <b>1 - 5</b> gibi küçük bir sayfa aralığı girip <b>"OCR Oku"</b> butonuna basın.<br>
+                3. Okuma bitince arama kutusuna Arapça veya Türkçe kelime yazın.
             </div>
         </div>
     </aside>
@@ -398,7 +399,7 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
     const loadedBooks = [];
-    let indexedSentences = []; // { bookId, bookName, pageNum, sentence, normSentence }
+    let indexedSentences = [];
     let pendingBook = null;
 
     let activePdf = null;
@@ -455,7 +456,7 @@
         const result = [];
         for (const p of parts) {
             const s = p.trim();
-            if (s.length >= 12) {
+            if (s.length >= 6) {
                 result.push(s);
             }
         }
@@ -486,7 +487,7 @@
 
         pendingBook = { id: bookId, name: bookName, pdfDoc };
         startPageInput.value = 1;
-        endPageInput.value = Math.min(15, pdfDoc.numPages);
+        endPageInput.value = Math.min(5, pdfDoc.numPages);
         startPageInput.max = pdfDoc.numPages;
         endPageInput.max = pdfDoc.numPages;
 
@@ -505,10 +506,17 @@
         scanBtn.disabled = true;
         searchInput.disabled = true;
         progressContainer.style.display = 'block';
-        progressText.textContent = 'OCR motoru hazırlanıyor...';
+        progressText.textContent = 'Arapça + Türkçe OCR dil paketleri indiriliyor (ilk seferde biraz sürebilir)...';
         progressFill.style.width = '5%';
 
-        const worker = await Tesseract.createWorker('tur');
+        const worker = await Tesseract.createWorker('ara+tur', 1, {
+            logger: m => {
+                if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                    progressFill.style.width = Math.max(10, Math.round(m.progress * 100)) + '%';
+                }
+            }
+        });
+
         const tempCanvas = document.createElement('canvas');
         const tempCtx = tempCanvas.getContext('2d');
 
@@ -525,7 +533,7 @@
             progressText.textContent = `"${pendingBook.name}" - Sayfa ${p} okunuyor (${i + 1}/${count})...`;
 
             const page = await pendingBook.pdfDoc.getPage(p);
-            const viewport = page.getViewport({ scale: 1.35 });
+            const viewport = page.getViewport({ scale: 2.0 });
             tempCanvas.width = viewport.width;
             tempCanvas.height = viewport.height;
 
@@ -682,4 +690,3 @@
 
 </body>
 </html>
-
