@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Kütüphanem - PDF Başlık Arama</title>
+    <title>Kütüphanem - Sadece Başlık Arama</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
         :root {
@@ -44,7 +44,6 @@
             gap: 12px;
             align-items: center;
             justify-content: space-between;
-            z-index: 10;
         }
 
         .brand {
@@ -74,20 +73,11 @@
             cursor: pointer;
             white-space: nowrap;
             border: none;
-            transition: background 0.2s;
         }
 
-        .file-btn:hover {
-            background-color: #1d4ed8;
-        }
+        input[type="file"] { display: none; }
 
-        input[type="file"] {
-            display: none;
-        }
-
-        .search-box {
-            flex: 1;
-        }
+        .search-box { flex: 1; }
 
         .search-box input {
             width: 100%;
@@ -100,9 +90,7 @@
             outline: none;
         }
 
-        .search-box input:focus {
-            border-color: var(--accent-blue);
-        }
+        .search-box input:focus { border-color: var(--accent-blue); }
 
         #progress-container {
             display: none;
@@ -157,11 +145,7 @@
             gap: 8px;
         }
 
-        .filter-group {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
+        .filter-group { display: flex; align-items: center; gap: 6px; }
 
         .filter-select {
             background-color: var(--bg-dark);
@@ -190,10 +174,7 @@
             color: #ffffff;
         }
 
-        .btn-delete:disabled {
-            opacity: 0.35;
-            cursor: not-allowed;
-        }
+        .btn-delete:disabled { opacity: 0.35; cursor: not-allowed; }
 
         .results-list {
             flex: 1;
@@ -210,7 +191,6 @@
             border-radius: 8px;
             padding: 12px;
             cursor: pointer;
-            transition: all 0.15s;
         }
 
         .result-card:hover, .result-card.active {
@@ -221,9 +201,10 @@
         .result-title {
             font-size: 0.95rem;
             font-weight: 600;
-            line-height: 1.4;
+            line-height: 1.45;
             margin-bottom: 6px;
             color: #ffffff;
+            unicode-bidi: plaintext;
         }
 
         .result-meta {
@@ -268,11 +249,7 @@
             font-size: 0.9rem;
         }
 
-        .nav-btns {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        .nav-btns { display: flex; align-items: center; gap: 8px; }
 
         .btn-sm {
             background-color: var(--bg-card);
@@ -284,10 +261,7 @@
             font-weight: 600;
         }
 
-        .btn-sm:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
+        .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
 
         .canvas-wrapper {
             flex: 1;
@@ -315,25 +289,16 @@
         }
 
         @media (max-width: 768px) {
-            main {
-                flex-direction: column;
-            }
-            .sidebar {
-                width: 100%;
-                height: 45%;
-                border-right: none;
-                border-bottom: 1px solid var(--border-color);
-            }
-            .viewer-area {
-                height: 55%;
-            }
+            main { flex-direction: column; }
+            .sidebar { width: 100%; height: 45%; border-right: none; border-bottom: 1px solid var(--border-color); }
+            .viewer-area { height: 55%; }
         }
     </style>
 </head>
 <body>
 
 <header>
-    <div class="brand">📚 Kütüphanem <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted);">(Başlık Tarayıcı)</span></div>
+    <div class="brand">📚 Kütüphanem <span style="font-size:0.75rem; font-weight:400; color:var(--text-muted);">(Sadece Başlık)</span></div>
     <div class="controls">
         <label class="file-btn" for="pdf-upload">+ PDF Kitap Seç (Çoklu)</label>
         <input type="file" id="pdf-upload" accept="application/pdf" multiple>
@@ -344,7 +309,7 @@
 </header>
 
 <div id="progress-container">
-    <div id="progress-text">Kitaplar taranıyor...</div>
+    <div id="progress-text">Başlıklar taranıyor...</div>
     <div class="progress-bar-bg">
         <div id="progress-fill"></div>
     </div>
@@ -358,14 +323,14 @@
                 <select id="book-filter" class="filter-select">
                     <option value="ALL">Tüm Kitaplar (0)</option>
                 </select>
-                <button class="btn-delete" id="delete-book-btn" disabled title="Seçili kitabı listeden sil">🗑 Sil</button>
+                <button class="btn-delete" id="delete-book-btn" disabled title="Seçili kitabı sil">🗑 Sil</button>
             </div>
         </div>
         <div class="results-list" id="results-list">
             <div class="empty-state">
-                <strong>Henüz PDF yüklenmedi.</strong><br><br>
-                Yukarıdaki <b>"+ PDF Kitap Seç"</b> butonuna dokunarak sohbet PDF kitaplarınızı seçebilirsiniz.<br><br>
-                Fihrist satırları ve üst üste tekrar eden başlıklar otomatik ayıklanır.
+                <strong>Sadece Başlık Arama</strong><br><br>
+                <b>"+ PDF Kitap Seç (Çoklu)"</b> butonuna basarak sohbet PDF kitaplarınızı seçin.<br><br>
+                Yalnızca başlıklar indekslenir; fihrist satırları ve üst üste tekrar eden başlıklar ayıklanır.
             </div>
         </div>
     </aside>
@@ -383,7 +348,7 @@
                 <button class="btn-sm" id="zoom-in" title="Büyüt">+</button>
             </div>
         </div>
-        <div class="canvas-wrapper" id="canvas-wrapper">
+        <div class="canvas-wrapper">
             <div class="empty-state" id="viewer-placeholder">
                 Sol listeden bir başlığa tıkladığınızda ilgili kitabın o sayfası burada açılır.
             </div>
@@ -395,8 +360,8 @@
 <script>
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-    const loadedBooks = []; // { id, name, pdfDoc }
-    let indexedHeadings = []; // { bookId, bookName, pageNum, title, normalizedTitle }
+    const loadedBooks = [];
+    let indexedHeadings = [];
 
     let activePdf = null;
     let activeBookId = null;
@@ -422,8 +387,14 @@
     const prevBtn = document.getElementById('prev-page');
     const nextBtn = document.getElementById('next-page');
 
-    function normalizeTr(str) {
+    function normalizeText(str) {
         return str
+            .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+            .replace(/[أإآٱ]/g, 'ا')
+            .replace(/ى/g, 'ي')
+            .replace(/ؤ/g, 'و')
+            .replace(/ئ/g, 'ي')
+            .replace(/ة/g, 'ه')
             .replace(/İ/g, 'i')
             .replace(/I/g, 'ı')
             .toLowerCase()
@@ -438,19 +409,18 @@
 
     function isHeadingLine(line) {
         const cleaned = line.trim();
-        if (cleaned.length < 4 || cleaned.length > 130) return false;
-
-        // Fihrist / içindekiler başlıklarını ve sonu sayfa numarasıyla biten maddeleri ele
-        const norm = normalizeTr(cleaned);
-        if (norm === 'fihrist' || norm === 'icindekiler' || norm === 'muhteviyat') return false;
+        if (cleaned.length < 3 || cleaned.length > 125) return false;
         if (/\s+\d{1,4}$/.test(cleaned)) return false;
 
-        const lettersOnly = cleaned.replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜâîûÂÎÛ]/g, '');
+        const norm = normalizeText(cleaned);
+        if (norm === 'fihrist' || norm === 'icindekiler' || norm === 'muhteviyat') return false;
+
+        const lettersOnly = cleaned.replace(/[^a-zA-ZçğıöşüÇĞİÖŞÜâîûÂÎÛ\u0600-\u06FF]/g, '');
         if (lettersOnly.length < 3) return false;
         if (/^[0-9\s\.\-\(\)\[\]\/]+$/.test(cleaned)) return false;
 
-        const upperVersion = lettersOnly.toLocaleUpperCase('tr-TR');
-        return lettersOnly === upperVersion;
+        const upper = lettersOnly.toLocaleUpperCase('tr-TR');
+        return lettersOnly === upper || /[\u0600-\u06FF]/.test(lettersOnly);
     }
 
     function refreshBookFilterOptions() {
@@ -462,21 +432,16 @@
             opt.textContent = b.name;
             bookFilter.appendChild(opt);
         });
-        const stillExists = loadedBooks.some(b => b.id === prevVal);
-        bookFilter.value = stillExists ? prevVal : 'ALL';
+        bookFilter.value = loadedBooks.some(b => b.id === prevVal) ? prevVal : 'ALL';
         deleteBookBtn.disabled = bookFilter.value === 'ALL';
     }
 
-    // Seçili kitabı silme
     deleteBookBtn.addEventListener('click', () => {
         const targetId = bookFilter.value;
         if (!targetId || targetId === 'ALL') return;
 
         const idx = loadedBooks.findIndex(b => b.id === targetId);
-        if (idx !== -1) {
-            loadedBooks.splice(idx, 1);
-        }
-
+        if (idx !== -1) loadedBooks.splice(idx, 1);
         indexedHeadings = indexedHeadings.filter(h => h.bookId !== targetId);
 
         if (activeBookId === targetId) {
@@ -512,7 +477,6 @@
 
             const arrayBuffer = await file.arrayBuffer();
             const pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-
             loadedBooks.push({ id: bookId, name: bookName, pdfDoc });
             refreshBookFilterOptions();
 
@@ -532,25 +496,26 @@
                 const linesMap = {};
                 for (const item of textContent.items) {
                     const y = Math.round(item.transform[5]);
-                    const existingY = Object.keys(linesMap).find(key => Math.abs(key - y) <= 3);
-                    const targetY = existingY !== undefined ? existingY : y;
-                    if (!linesMap[targetY]) linesMap[targetY] = [];
-                    linesMap[targetY].push({ x: item.transform[4], str: item.str });
+                    const existingY = Object.keys(linesMap).find(k => Math.abs(k - y) <= 3);
+                    const key = existingY !== undefined ? existingY : y;
+                    if (!linesMap[key]) linesMap[key] = [];
+                    linesMap[key].push({ x: item.transform[4], str: item.str });
                 }
 
                 const sortedYs = Object.keys(linesMap).sort((a, b) => b - a);
                 let prevNormOnPage = '';
 
                 for (const y of sortedYs) {
-                    const lineItems = linesMap[y].sort((a, b) => a.x - b.x);
-                    const lineText = lineItems.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+                    const lineText = linesMap[y]
+                        .sort((a, b) => a.x - b.x)
+                        .map(i => i.str)
+                        .join(' ')
+                        .replace(/\s+/g, ' ')
+                        .trim();
 
                     if (isHeadingLine(lineText)) {
-                        const normTitle = normalizeTr(lineText);
-                        // Üst üste veya aynı kitapta mükerrer başlıkları engelle
-                        if (normTitle === prevNormOnPage || seenTitlesInBook.has(normTitle)) {
-                            continue;
-                        }
+                        const normTitle = normalizeText(lineText);
+                        if (normTitle === prevNormOnPage || seenTitlesInBook.has(normTitle)) continue;
                         prevNormOnPage = normTitle;
                         seenTitlesInBook.add(normTitle);
 
@@ -573,30 +538,14 @@
         uploadInput.value = '';
     });
 
-    searchInput.addEventListener('input', renderResults);
-    bookFilter.addEventListener('change', () => {
-        deleteBookBtn.disabled = bookFilter.value === 'ALL';
-        renderResults();
-    });
-
     function highlightMatch(originalText, rawQuery) {
         if (!rawQuery.trim()) return originalText;
-
-        const words = rawQuery.trim().split(/\s+/).filter(w => w.length > 0);
+        const words = rawQuery.trim().split(/\s+/).filter(Boolean);
         let highlighted = originalText;
 
         words.forEach(word => {
-            const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-                .replace(/[iİıIîÎ]/g, '[iİıIîÎ]')
-                .replace(/[aAâÂ]/g, '[aAâÂ]')
-                .replace(/[uUûÛüÜ]/g, '[uUûÛüÜ]')
-                .replace(/[oOöÖ]/g, '[oOöÖ]')
-                .replace(/[sSşŞ]/g, '[sSşŞ]')
-                .replace(/[cCçÇ]/g, '[cCçÇ]')
-                .replace(/[gGğĞ]/g, '[gGğĞ]');
-
-            const regex = new RegExp(`(${escaped})`, 'gi');
-            highlighted = highlighted.replace(regex, '<mark class="hl-green">$1</mark>');
+            const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            highlighted = highlighted.replace(new RegExp(`(${escaped})`, 'gi'), '<mark class="hl-green">$1</mark>');
         });
 
         return highlighted;
@@ -604,10 +553,8 @@
 
     function renderResults() {
         const rawQuery = searchInput.value;
-        const normQuery = normalizeTr(rawQuery);
+        const queryTerms = normalizeText(rawQuery).split(/\s+/).filter(Boolean);
         const selectedBook = bookFilter.value;
-
-        const queryTerms = normQuery.split(/\s+/).filter(t => t.length > 0);
 
         const filtered = indexedHeadings.filter(item => {
             if (selectedBook !== 'ALL' && item.bookId !== selectedBook) return false;
@@ -618,14 +565,12 @@
         resultCount.textContent = `${filtered.length} başlık listeleniyor`;
         resultsList.innerHTML = '';
 
-        if (filtered.length === 0) {
-            resultsList.innerHTML = `<div class="empty-state">Gösterilecek başlık bulunamadı.</div>`;
+        if (!filtered.length) {
+            resultsList.innerHTML = `<div class="empty-state">Eşleşen başlık bulunamadı.</div>`;
             return;
         }
 
-        const displaySlice = filtered.slice(0, 250);
-
-        displaySlice.forEach(item => {
+        filtered.slice(0, 250).forEach(item => {
             const card = document.createElement('div');
             card.className = 'result-card';
             card.innerHTML = `
@@ -644,59 +589,44 @@
         });
     }
 
+    searchInput.addEventListener('input', renderResults);
+    bookFilter.addEventListener('change', () => {
+        deleteBookBtn.disabled = bookFilter.value === 'ALL';
+        renderResults();
+    });
+
     async function openBookPage(bookId, pageNum, bookName) {
         const bookObj = loadedBooks.find(b => b.id === bookId);
         if (!bookObj) return;
-
         activePdf = bookObj.pdfDoc;
         activeBookId = bookId;
         currentPage = pageNum;
         currentDocTitle.textContent = bookName;
         viewerPlaceholder.style.display = 'none';
         canvas.style.display = 'block';
-
         await renderPage(currentPage);
     }
 
     async function renderPage(num) {
         if (!activePdf) return;
-        if (renderTask) {
-            renderTask.cancel();
-        }
-
+        if (renderTask) renderTask.cancel();
         const page = await activePdf.getPage(num);
         const viewport = page.getViewport({ scale: currentScale });
-
         canvas.height = viewport.height;
         canvas.width = viewport.width;
-
-        const renderContext = {
-            canvasContext: ctx,
-            viewport: viewport
-        };
-
-        renderTask = page.render(renderContext);
-        try {
-            await renderTask.promise;
-        } catch (err) {}
-
+        renderTask = page.render({ canvasContext: ctx, viewport });
+        try { await renderTask.promise; } catch (e) {}
         pageIndicator.textContent = `Sayfa: ${num} / ${activePdf.numPages}`;
         prevBtn.disabled = num <= 1;
         nextBtn.disabled = num >= activePdf.numPages;
     }
 
     prevBtn.addEventListener('click', () => {
-        if (currentPage > 1) {
-            currentPage--;
-            renderPage(currentPage);
-        }
+        if (currentPage > 1) { currentPage--; renderPage(currentPage); }
     });
 
     nextBtn.addEventListener('click', () => {
-        if (activePdf && currentPage < activePdf.numPages) {
-            currentPage++;
-            renderPage(currentPage);
-        }
+        if (activePdf && currentPage < activePdf.numPages) { currentPage++; renderPage(currentPage); }
     });
 
     document.getElementById('zoom-in').addEventListener('click', () => {
